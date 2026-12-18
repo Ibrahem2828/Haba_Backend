@@ -51,7 +51,11 @@ def export(r):
     text(550,y-15,'الإجمالي بالليرة السورية   '+str(r.invoice.total),15,'#AE202B')
     for i,t in enumerate(r.tender_set.all()):
         text(550,y-44-i*22,('نقداً' if t.method=='cash' else 'شام كاش')+'   '+str(t.amount))
-    text(550,96,'الإرجاع خلال ساعة والتبديل خلال ٤٨ ساعة من وقت البيع.',11)
+    from .finance import policy
+    terms=policy()
+    if r.invoice.due:
+        text(550,y-77,'المتبقي عند الطباعة '+str(r.invoice.due))
+    text(550,96,f"الإرجاع خلال {terms['minutes']} دقيقة والتبديل خلال {terms['hours']} ساعة.",11)
     text(550,68,'شكراً لاختياركم حبّة رمان',13,'#AE202B')
     proof=Signer(salt='receipt-v1').sign(r.number)
     createBarcodeDrawing('QR',value=proof,width=100,height=100).drawOn(c,36,38)

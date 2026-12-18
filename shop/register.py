@@ -1,3 +1,4 @@
+from .ledger import pair
 """One shared register, retail pricing and immutable receipts."""
 from datetime import timedelta
 from decimal import Decimal as D, ROUND_HALF_UP
@@ -79,7 +80,9 @@ def drawer(u,route,d):
             if d['kind']=='withdrawal':
                 ensure(amount<=till_total(t),'INSUFFICIENT_CASH',409)
                 amount=-amount
-            Tender.objects.create(till=t,actor=u,method=d['kind'],amount=amount,reason=label(d['reason'],240))
+            entry=Tender.objects.create(till=t,actor=u,method=d['kind'],amount=amount,reason=label(d['reason'],240))
+            debit,credit=('cash','clearing') if amount>0 else ('clearing','cash')
+            pair(u,f'move:{entry.pk}',debit,credit,abs(amount),entry.reason)
     t.refresh_from_db()
     return register_view(t,u)
 
@@ -202,7 +205,7 @@ def quote(u,d):
                 expires_at=now()+timedelta(minutes=3))
 
 
-def post(u,d,device=None,sold=None,fp=None):
+def post(u,d,device=None,sold=None,fp=None,internal=None):
     operation=d['operation_id']
     fingerprint=fp or hash_data(d)
     old=Receipt.objects.filter(operation=operation).first()
@@ -230,6 +233,11 @@ def post(u,d,device=None,sold=None,fp=None):
             ensure(not device,'OFFLINE_CASH_ONLY',409)
             ref=label(payment.get('reference',''),100).upper()
             ensure(not Tender.objects.filter(reference=ref).exists(),'DUPLICATE_TRANSFER',409)
+        method=payment['method']
+        ensure(method in ('cash','sham_cash') or (internal and method==internal),'PAYMENT_METHOD')
+        pair(u,f'sale:{i.pk}:{method}',method,'sales',amount)
+        if method in ('receivable','exchange'):
+            continue
         Tender.objects.create(actor=u,till=t,receipt=r,amount=amount,method=payment['method'],reference=ref)
         Payment.objects.create(invoice=i,actor=u,amount=amount)
     for x,row in zip(d['lines'],lines):
@@ -253,4 +261,5 @@ def post(u,d,device=None,sold=None,fp=None):
                 Line.objects.create(invoice=i,variant=v,quantity=count,lot=lot,book_cost=cost,cost_method=mode,
                     location=loc,discount=discount,price=price,label=f'{v.product.name} / {v.color} / {v.size}')
         move(v,loc,-x['qty'],u,f'sale:{i.pk}','sale',operation)
+    pair(u,f'cost:{i.pk}','cogs','inventory',sum(x.book_cost*x.quantity for x in i.line_set.all()))
     return details(r)

@@ -348,3 +348,24 @@ class SyncReview(Record):
     error=m.CharField(max_length=64)
     resolved=m.DateTimeField(null=True)
     decision=m.JSONField(default=dict)
+
+class Posting(Record):
+    """One indivisible debit/credit pair. Corrections are new pairs."""
+    actor=ref(User)
+    source=m.CharField(max_length=100,unique=True)
+    debit=m.CharField(max_length=32)
+    credit=m.CharField(max_length=32)
+    amount=m.DecimalField(max_digits=26,decimal_places=6)
+    memo=m.CharField(max_length=240,blank=True)
+
+    class Meta:
+        constraints=[
+            m.CheckConstraint(condition=m.Q(amount__gt=0),name='posting_positive'),
+            m.CheckConstraint(condition=~m.Q(debit=m.F('credit')),name='posting_distinct'),
+        ]
+
+
+class FinanceRule(Record):
+    actor=ref(User)
+    scope=m.CharField(max_length=80,db_index=True)
+    terms=m.JSONField()

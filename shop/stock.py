@@ -1,3 +1,4 @@
+from .ledger import pair
 """Inventory actions share the transaction boundary used by reservations and sales."""
 from uuid import uuid4
 from decimal import Decimal
@@ -80,11 +81,13 @@ def counts(action,request,params,d):
             delta=row['counted_qty']-expected
             ensure(available(v,loc)+delta>=0,'PROTECTED_STOCK',409)
             if delta<0:
-                cost_out(v,loc,-delta,adjustment=True)
+                parts,_=cost_out(v,loc,-delta,adjustment=True)
+                pair(u,f'count:{x.pk}:{v.pk}','damage','inventory',sum(q*c for _,q,c in parts),row['reason'])
             if delta>0:
                 ensure(row.get('lot_id'),'LOT_REQUIRED',409)
                 lot=find(Lot,row['lot_id'])
                 ensure(lot.site==loc and lot.variant_id==v.pk,'INVALID_LOT')
+                pair(u,f'count:{x.pk}:{v.pk}','inventory','gain',lot.cost*delta,row['reason'])
                 adjust(v,lot.cost*delta)
                 lot.remaining+=delta
                 lot.save()

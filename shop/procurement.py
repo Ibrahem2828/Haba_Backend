@@ -1,3 +1,4 @@
+from .ledger import pair
 from decimal import Decimal as D
 from io import BytesIO
 from uuid import uuid4
@@ -102,6 +103,10 @@ def receive(p,u,lines):
         pool(v)
         for count,base,cost in slices(row,start,n):
             lot=Lot.objects.create(variant=v,purchase=p,site=loc,base=base,cost=cost,remaining=count,line_id=row['id'])
+            pair(u,f'goods:{lot.pk}','inventory','payable',base*count)
+            if cost!=base:
+                dr,cr=('inventory','freight_due') if cost>base else ('freight_due','inventory')
+                pair(u,f'freight:{lot.pk}',dr,cr,abs(cost-base)*count)
             lot.origin=lot.pk
             lot.save(update_fields=['origin'])
             adjust(v,cost*count)
@@ -128,7 +133,11 @@ def supplier_return(p,u,d):
     source=uuid4()
     lots=take(v,loc,n,purchase=p,line_id=row['id'])
     credit=sum(x.base*q for x,q in lots)
-    adjust(v,-sum(x.cost*q for x,q in lots))
+    landed=sum(x.cost*q for x,q in lots)
+    if landed!=credit:
+        dr,cr=('expense','inventory') if landed>credit else ('inventory','expense')
+        pair(u,f'freight-return:{source}',dr,cr,abs(landed-credit))
+    adjust(v,-landed)
     move(v,loc,-n,u,label(d['reason'],240),'supplier_return',source)
     row['returned_qty']=row.get('returned_qty',0)+n
     p.save(update_fields=['lines'])
@@ -182,7 +191,8 @@ def process(route,request,params,d):
         else:
             value=D(money(cents(d['amount'])))
             ensure(0<value<=D(summary(p)['due']),'OVERPAYMENT',409)
-        SupplierEntry.objects.create(actor=u,purchase=p,kind='return' if action=='returns' else 'payment',
+        entry=SupplierEntry.objects.create(actor=u,purchase=p,kind='return' if action=='returns' else 'payment',
             amount=value,details={**d,'reference':ref})
+        pair(u,f'vendor:{entry.pk}','payable','inventory' if action=='returns' else 'supplier_funds',value,ref)
         return dict(purchase=summary(p))
     return dict(purchase=summary(p),lines=p.lines)
