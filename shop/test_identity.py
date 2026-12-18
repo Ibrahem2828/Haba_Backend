@@ -70,10 +70,11 @@ class IdentityTests(TestCase):
         self.request(path,change,409,'put',owner)
         self.assertEqual(self.request(path,token=owner)['authz_version'],2)
         self.c.credentials(HTTP_AUTHORIZATION='Bearer '+token)
-        self.assertEqual(self.c.get('/v1/staff/report',secure=True).status_code,200)
+        self.assertEqual(self.c.get('/v1/staff/report',secure=True).status_code,404)
+        self.assertEqual(self.c.post('/api/v1/finance/report',{},format='json',secure=True).status_code,200)
         self.request(path,dict(change,codes=[],expected_version=2),verb='put',token=owner)
         self.assertEqual(self.request('auth/me',token=token)['grants'],[])
-        self.assertEqual(self.c.get('/v1/staff/report',secure=True).status_code,403)
+        self.assertEqual(self.c.post('/api/v1/finance/report',{},format='json',secure=True).status_code,403)
         self.assertTrue(self.request('audit-events',token=owner)['items'])
 
     def test_rotation_revocation(self):
