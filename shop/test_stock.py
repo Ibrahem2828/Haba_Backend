@@ -13,7 +13,7 @@ from rest_framework.test import APIClient
 from openpyxl import Workbook
 from .catalog import uid
 from .identity import create
-from .models import Variant,Product,Category,Lot,Device,Quota,Movement,Invoice,Line,Notice,Purchase
+from .models import Location,Variant,Product,Category,Lot,Device,Quota,Movement,Invoice,Line,Notice,Purchase
 from .procurement import root
 from .costing import split,slices,quote
 
@@ -21,6 +21,10 @@ from .costing import split,slices,quote
 class Fixture:
     def setUp(self):
         cache.clear()
+        # TransactionTestCase flushes the roots created by migration 0005.
+        if isinstance(self, TransactionTestCase):
+            for code, kind, label in [('SHOP','store','المحل'),('WAREHOUSE','warehouse','المستودع')]:
+                Location.objects.get_or_create(code=code, defaults={'kind':kind,'label':label})
         self.owner=create('+963911111111',uuid4().hex,'manager')
         self.employee=create('+963922222222',uuid4().hex,'staff')
         self.devices=[Device.objects.create(id=uuid4(),owner=i,app='staff') for i in [self.owner,self.employee]]
