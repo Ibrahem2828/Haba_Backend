@@ -55,3 +55,23 @@ docker compose exec -T db pg_dump -U postgres -Fc habat > "habat-$(date +%Y%m%d-
 - shop/reservations.py للحجز والطلب والتأكيد. AT-04 إلى AT-07. تنتهي الأهلية حسب ساعة الخادم ولو تأخرت مهمة الإشعار.
 - shop/sales.py للفواتير والدين والمرتجعات والمزامنة. AT-07 إلى AT-11 و13. تقارير التصنيف تحسب التبديل على المنتج الأصلي، ولا توزع المصروفات العامة.
 - shop/tests.py للاختبارات وcycle01.json لعقد الهوية وopenapi.yaml لباقي المسارات. لا تعني تغطية المسار اجتياز قبول العميل أو اكتمال جميع الحالات الفرعية.
+
+
+## HR-SRS-C04 · Retail checkout
+
+One shared till, retail prices in SYP, manager-defined staff discount ceilings.
+Cash and manually confirmed Sham Cash references are recorded. No payment gateway.
+Use the paired cycle04.json contract. Apply migration 0009 before updating staff devices.
+Legacy sale and sync endpoints are disabled. Reconcile outstanding legacy queues before upgrading.
+
+| Acceptance | Evidence |
+| --- | --- |
+| T04-01 and T04-06 | Checkout.test_once, test_offline and RaceCheckout.test_concurrent_replay (PostgreSQL) |
+| T04-02 and T04-03 | test_markup, test_limit_combines_both and mobile cash math |
+| T04-04 and T04-05 | test_offline, test_expired and mobile quota and storage recovery tests |
+| T04-07 | test_pdf, test_employee_cannot_administer_shared_register |
+
+Offline cash requires a previously refreshed device quota and open till.
+Provisional operations retry in the register with an empty cart. Review conflicts manually.
+Sync every device before closing. Reopening the app offline, Android PDF storage,
+physical device network transitions and PostgreSQL concurrency require acceptance on target infrastructure.

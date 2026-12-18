@@ -44,6 +44,7 @@ class Fixture:
         self.call(f"staff/purchases/{p['id']}/receive",{})
 
 @override_settings(DEPOSIT_POLICY='manual',DISCOUNT_MAX=20,FREE_SCOPE='product')
+@override_settings(ROOT_URLCONF='shop.legacy_test_urls')
 class Flows(Fixture,TestCase):
     def test_catalog(self):
         v=self.call('catalog?q=S1',user=self.a)['items'][0]['variants'][0]

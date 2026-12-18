@@ -130,7 +130,8 @@ def allocations(action,request,params,d):
         ensure(x.active,'CLOSED',409)
         if action=='ack':
             ensure(request.auth and request.auth.credential.device_id==x.device_id,'DEVICE_REQUIRED',403)
-            ensure(x.used==0,'OFFLINE_UNSETTLED',409)
+            from .models import SyncReview
+            ensure(not SyncReview.objects.filter(device=x.device,resolved=None).exists(),'OFFLINE_UNSETTLED',409)
             if not x.ack:
                 x.ack=uuid4()
                 x.save()

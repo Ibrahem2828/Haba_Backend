@@ -70,6 +70,7 @@ class Fixture:
 
 
 @override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
+@override_settings(ROOT_URLCONF='shop.legacy_test_urls')
 class StockTests(Fixture,TestCase):
     def test_full_count_requires_all_variants(self):
         x=self.api('inventory/counts',dict(location_id=self.a,scope='full'),201)['count']['id']

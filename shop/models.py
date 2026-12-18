@@ -264,6 +264,7 @@ class StockCount(Record):
 
 
 class Quota(Record):
+    lease=m.JSONField(default=dict)
     actor=ref(User)
     device=ref(Device)
     variant=ref(Variant)
@@ -299,3 +300,51 @@ class CostDecision(Record):
     actor=ref(User)
     method=m.CharField(max_length=12)
     reason=m.CharField(max_length=240)
+
+class Till(Record):
+    opened_by=ref(User)
+    opening=m.DecimalField(max_digits=18,decimal_places=2)
+    closed_by=m.ForeignKey(User,null=True,on_delete=m.PROTECT,related_name='+')
+    closed=m.DateTimeField(null=True)
+    counted=m.DecimalField(max_digits=18,decimal_places=2,null=True)
+    reason=m.CharField(max_length=240,blank=True)
+    singleton=m.BooleanField(default=True,unique=True,null=True)
+
+
+class Receipt(Record):
+    invoice=m.OneToOneField(Invoice,on_delete=m.PROTECT)
+    operation=m.UUIDField(unique=True)
+    fingerprint=m.CharField(max_length=64)
+    number=m.CharField(max_length=48,unique=True)
+    till=ref(Till)
+    sold=m.DateTimeField()
+    offline=m.BooleanField(default=False)
+    reason=m.CharField(max_length=240,blank=True)
+    clerk=m.CharField(max_length=80,blank=True)
+
+
+class Tender(Record):
+    till=ref(Till)
+    actor=ref(User)
+    receipt=m.ForeignKey(Receipt,null=True,on_delete=m.PROTECT)
+    method=m.CharField(max_length=15)
+    reference=m.CharField(max_length=100,null=True,unique=True)
+    amount=m.DecimalField(max_digits=18,decimal_places=2)
+    reason=m.CharField(max_length=240,blank=True)
+
+
+class DiscountRule(Record):
+    employee=m.ForeignKey(Identity,on_delete=m.PROTECT)
+    actor=ref(User)
+    percent=m.DecimalField(max_digits=5,decimal_places=2)
+    reason=m.CharField(max_length=240)
+
+
+class SyncReview(Record):
+    operation=m.UUIDField(unique=True)
+    device=ref(Device)
+    fingerprint=m.CharField(max_length=64)
+    payload=m.JSONField()
+    error=m.CharField(max_length=64)
+    resolved=m.DateTimeField(null=True)
+    decision=m.JSONField(default=dict)
