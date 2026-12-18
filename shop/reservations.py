@@ -24,7 +24,7 @@ def brief(h):
 
 @endpoint('reservations','customer',form('Reserve',variantId=num(),mode=choice('free','deposit')))
 def reserve(u,d):
-    v=get(Variant,pk=d['variantId'],product__published=True,product__archived=False)
+    v=get(Variant,pk=d['variantId'],active=True,product__category__active=True,product__published=True,product__archived=False)
     loc=allocate(v)
     free=d['mode']=='free'
     previous=Hold.objects.filter(customer=u,variant__product=v.product,mode='free')
@@ -86,7 +86,7 @@ def cancel(u,d,pk):
 @endpoint('product-requests','customer',form('ProductRequest',variantId=num(required=False),description=text(1000),
     size=text(40,required=False),color=text(60,required=False),fabric=text(80,required=False),quantity=num(),image=s.URLField(required=False)))
 def request_product(u,d):
-    if 'variantId' in d:get(Variant,pk=d['variantId'],product__published=True,product__archived=False)
+    if 'variantId' in d:get(Variant,pk=d['variantId'],active=True,product__category__active=True,product__published=True,product__archived=False)
     r=Request.objects.create(customer=u,details=d)
     managers('request',r.pk)
     return dict(id=r.pk,status=r.status)

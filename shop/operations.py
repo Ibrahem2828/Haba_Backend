@@ -31,6 +31,7 @@ def lots(u,q):
 @endpoint('staff/price','finance',form('Pricing',lotId=num(),percent=money(required=False),price=money(required=False)))
 def pricing(u,d):
     check(u,'catalog')
+    check(u,'price')
     lot=get(Lot,pk=d['lotId'])
     v=lot.variant
     basis=settings.MARGIN_BASIS
@@ -45,6 +46,8 @@ def pricing(u,d):
     require(0<price<10**14,'PRICE')
     percent=(price-lot.cost)*100/(lot.cost if basis=='cost' else price)
     old=v.price
+    from .models import PriceChange
+    PriceChange.objects.create(variant=v,actor=u,before=old,after=price)
     v.price=price
     v.version+=1
     v.save()

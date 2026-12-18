@@ -1,6 +1,6 @@
 from .api import endpoint,form,s,listing,get
 from .models import User,Notice,Profile
-grants=['catalog','inventory','purchase','sale','discount','deposit','credit','returns','finance','link','requests','sync']
+grants=['publish','price','history','catalog','inventory','purchase','sale','discount','deposit','credit','returns','finance','link','requests','sync']
 
 @endpoint('me/preferences','customer',form('Preferences',news=s.BooleanField()))
 def preferences(u,d):

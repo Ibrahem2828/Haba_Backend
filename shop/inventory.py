@@ -32,42 +32,7 @@ def stock(v):
 
 @endpoint('categories',public=True)
 def categories(u,q):
-    return listing(Category.objects.all(),q,lambda c:dict(id=c.pk,name=c.name))
-
-@endpoint('staff/categories','catalog',form('CategoryInput',id=num(required=False),name=text(100)))
-def category(u,d):
-    c=get(Category,pk=d['id']) if 'id' in d else Category()
-    c.name=d['name']
-    c.save()
-    return dict(id=c.pk)
-
-@endpoint('staff/products','catalog',form('ProductInput',id=num(required=False),categoryId=num(),name=text(150),
-    description=text(3000,allow_blank=True),images=s.ListField(child=s.URLField(max_length=500),max_length=12),
-    published=s.BooleanField(),archived=s.BooleanField()))
-def product(u,d):
-    p=get(Product,pk=d['id']) if 'id' in d else Product()
-    publish=d['published'] and not p.published
-    require(not (d['published'] and d['archived']),'ARCHIVED')
-    require(all(i.startswith('https://') for i in d['images']),'HTTPS_REQUIRED')
-    p.category=get(Category,pk=d['categoryId'])
-    for k in ('name','description','images','published','archived'):setattr(p,k,d[k])
-    p.save()
-    if publish:
-        Notice.objects.bulk_create([Notice(user_id=i,event='new_product',target=p.pk) for i in
-            Profile.objects.filter(news=True,role='customer').values_list('user_id',flat=True)],batch_size=500)
-    return dict(productId=p.pk)
-
-@endpoint('staff/variants','catalog',form('VariantInput',id=num(required=False),productId=num(),sku=text(80),
-    size=text(40),color=text(60),fabric=text(80),price=money(),shop=text(80,allow_blank=True),warehouse=text(80,allow_blank=True)))
-def variant(u,d):
-    p=get(Product,pk=d['productId'],archived=False)
-    v=get(Variant,pk=d['id'],product=p) if 'id' in d else Variant(product=p)
-    require(d['price']>0,'PRICE')
-    for k in ('sku','size','color','fabric','price'):setattr(v,k,d[k])
-    v.shelves={k:d[k] for k in locations}
-    v.version+=1
-    v.save()
-    return dict(variantId=v.pk,version=v.version,price=v.price)
+    return listing(Category.objects.filter(active=True),q,lambda c:dict(id=c.pk,name=c.name))
 
 def search(q):
     term=q.get('q','')[:120]
@@ -81,9 +46,9 @@ def search(q):
 
 @endpoint('catalog',public=True)
 def catalog(u,q):
-    vs=search(q).filter(product__published=True,product__archived=False)
+    vs=search(q).filter(active=True,product__category__active=True,product__published=True,product__archived=False)
     def render(p):
-        return dict(productId=p.pk,name=p.name,description=p.description,images=p.images,categoryId=p.category_id,
+        return dict(productId=p.pk,name=p.name,description=p.description,images=p.images+[f"/api/v1/media/{x.pk}" for x in p.photo_set.filter(removed=False).order_by("position")],categoryId=p.category_id,
             variants=[dict(variantId=v.pk,color=v.color,size=v.size,fabric=v.fabric,price=v.price,currency=settings.CURRENCY,
             available=any(available(v,l)>0 for l in locations)) for v in vs.filter(product=p)])
     return listing(Product.objects.filter(pk__in=vs.values('product_id')),q,render)

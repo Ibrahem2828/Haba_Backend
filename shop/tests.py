@@ -69,12 +69,9 @@ class Flows(Fixture,TestCase):
         self.assertEqual(result['gross'],'10.00')
         self.assertIsNone(result['estimatedNet'])
 
-    def test_create_product(self):
-        c=self.call('staff/categories',dict(name='Summer'))
-        p=self.call('staff/products',dict(name='Blue',images=[],categoryId=c['id'],description='',published=True,archived=False))
-        self.call('staff/variants',dict(productId=p['productId'],sku='NEW',color='blue',fabric='cotton',size='M',price=50,shop='B',warehouse='C'))
-        self.assertFalse(self.call('catalog?q=NEW')['items'][0]['variants'][0]['available'])
-        self.assertTrue(Notice.objects.filter(user=self.a,event='new_product').exists())
+    def test_legacy_catalog_writes_closed(self):
+        for path in ['staff/categories','staff/products','staff/variants']:
+            self.assertEqual(self.call(path,{},status=None),404)
 
     def test_atomic(self):
         self.call('staff/sales',dict(self.order,lines=[self.item,self.item]),status=409)

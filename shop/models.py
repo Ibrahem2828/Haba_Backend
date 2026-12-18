@@ -30,9 +30,18 @@ class Journal(Record):
         unique_together=('actor','key')
 
 class Category(m.Model):
+    parent=m.ForeignKey('self',null=True,on_delete=m.PROTECT)
+    active=m.BooleanField(default=True)
+    version=m.PositiveIntegerField(default=1)
     name=m.CharField(max_length=100,unique=True)
 
 class Product(Record):
+    version=m.PositiveIntegerField(default=1)
+
+    @property
+    def code(self):
+        return f"HR-{self.pk:06d}"
+
     category=ref(Category)
     name=m.CharField(max_length=150)
     description=m.TextField(blank=True)
@@ -41,6 +50,13 @@ class Product(Record):
     archived=m.BooleanField(default=False)
 
 class Variant(m.Model):
+    active=m.BooleanField(default=True)
+    attributes=m.JSONField(default=dict)
+    locations=m.ManyToManyField('Location')
+    signature=m.CharField(max_length=64,null=True)
+    class Meta:
+        constraints=[m.UniqueConstraint(fields=['product','signature'],name='variant_combination')]
+
     product=ref(Product)
     sku=m.CharField(max_length=80,unique=True)
     size=m.CharField(max_length=40)
@@ -181,3 +197,25 @@ class Event(Record):
     target=m.UUIDField()
     request_id=m.UUIDField(default=uuid.uuid4)
     reason=m.CharField(max_length=240,blank=True)
+class Location(m.Model):
+    kind=m.CharField(max_length=10)
+    code=m.CharField(max_length=40,unique=True)
+    label=m.CharField(max_length=100)
+    parent=m.ForeignKey('self',null=True,on_delete=m.PROTECT)
+    active=m.BooleanField(default=True)
+    version=m.PositiveIntegerField(default=1)
+
+class PriceChange(Record):
+    variant=ref(Variant)
+    actor=ref(User)
+    before=m.DecimalField(max_digits=16,decimal_places=2)
+    after=m.DecimalField(max_digits=16,decimal_places=2)
+
+class Photo(Record):
+    id=m.UUIDField(primary_key=True,default=uuid.uuid4)
+    product=ref(Product)
+    position=m.PositiveSmallIntegerField()
+    original=m.BinaryField()
+    preview=m.BinaryField()
+    cutout=m.BooleanField(default=False)
+    removed=m.BooleanField(default=False)

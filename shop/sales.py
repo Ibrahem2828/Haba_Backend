@@ -41,7 +41,7 @@ def issue(u,d,offline=False):
     i=Invoice.objects.create(actor=u,hold=h,customer=h.customer if h else None,total=Decimal('0'),settlement=d['settlement'])
     for item in d['lines']:
         v=get(Variant,pk=item['variantId'])
-        require(not v.product.archived or (h and h.variant_id==v.pk),'ARCHIVED')
+        require((v.active and not v.product.archived) or (h and h.variant_id==v.pk),'ARCHIVED')
         if offline or 'baseVersion' in item:require(item.get('baseVersion')==v.version,'STALE_VERSION')
         discount=item['discount']
         if discount:
