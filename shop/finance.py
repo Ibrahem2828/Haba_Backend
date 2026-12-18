@@ -76,6 +76,7 @@ def payments(plan,reduction):
 def checkout(u,d,key):
     authorize(u,'sale')
     x=person(d)
+    ensure(isinstance(d['plan'],list),'PLAN_MISMATCH')
     terms=rule('customer:'+str(x.pk))
     ensure(terms,'CREDIT_DENIED',403)
     total=D(quote(u,d)['net_total'])
@@ -89,6 +90,7 @@ def checkout(u,d,key):
     previous=localdate()-timedelta(days=1)
     ensure(1<=len(d['plan'])<=60)
     for row in d['plan']:
+        ensure(isinstance(row,dict) and isinstance(row.get('date'),str),'PLAN_MISMATCH')
         day=date.fromisoformat(row['date'])
         value=amount(row['amount'])
         ensure(day>previous and value>0,'PLAN_MISMATCH')
@@ -128,6 +130,18 @@ def by_number(d):
     return r
 
 
+def debt_origin(invoice):
+    """Replacement receipts settle against the original invoice, even after multiple swaps."""
+    seen=set()
+    while True:
+        ensure(invoice.pk not in seen,'EXCHANGE_CHAIN',409)
+        seen.add(invoice.pk)
+        parent=Reversal.objects.filter(replacement__invoice=invoice).select_related('line__invoice').first()
+        if parent is None:
+            return invoice
+        invoice=parent.line.invoice
+
+
 def reverse(u,d,key):
     t=till(d)
     r=by_number(d)
@@ -137,7 +151,9 @@ def reverse(u,d,key):
     n=quantity(d['qty'])
     ensure(x and x.returned+n<=x.quantity,'ALREADY_RETURNED',409)
     reason=label(d['reason'],240)
-    exchange=bool(d.get('lines'))
+    exchange='lines' in d
+    if exchange:
+        ensure(isinstance(d['lines'],list) and len(d['lines'])==1,'INVALID_CART')
     limit=timedelta(hours=policy()['hours']) if exchange else timedelta(minutes=policy()['minutes'])
     if now()>r.sold+limit:
         ensure(manager(u) and d.get('override') is True,'WINDOW_CLOSED',403)
@@ -161,11 +177,12 @@ def reverse(u,d,key):
         replacement.save(update_fields=['customer'])
         credit-=offset
         pair(u,'swap:'+key,'returns','exchange',offset,reason)
-    reduction=min(i.due,credit)
+    original=debt_origin(i)
+    reduction=min(original.due,credit)
     if reduction:
-        i.plan=payments(i.plan,reduction)
-        i.due-=reduction
-        i.save(update_fields=['due','plan'])
+        original.plan=payments(original.plan,reduction)
+        original.due-=reduction
+        original.save(update_fields=['due','plan'])
         pair(u,'offset:'+key,'returns','receivable',reduction,reason)
     refund=credit-reduction
     if refund:
@@ -190,6 +207,8 @@ def reverse(u,d,key):
 
 def report(d):
     rows=Posting.objects.all()
+    if d.get('start') and d.get('end'):
+        ensure(date.fromisoformat(d['start'])<=date.fromisoformat(d['end']),'INVALID_PERIOD')
     if d.get('start'):
         rows=rows.filter(created__date__gte=date.fromisoformat(d['start']))
     if d.get('end'):

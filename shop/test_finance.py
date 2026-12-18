@@ -35,6 +35,80 @@ class Setup(Fixture):
 
 @override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class Finance(Setup,TestCase):
+    def test_two_exchanges_then_refund_credit(self):
+        bill=self.api('finance/credit',self.credit)['invoice']
+        number=bill['number']
+        for step in range(3):
+            line=self.api('finance/lookup',dict(number=number))['lines'][0]
+            request=dict(number=number,line_id=line['id'],qty=1,sellable=True,
+                         reason='size',till_id=self.t)
+            if step<2:
+                request['lines']=[self.line]
+            result=self.api('finance/return',request)
+            number=result['replacement']
+        self.assertEqual(D(result['reduced']),100)
+        self.assertEqual(D(result['refund']),40)
+        self.assertFalse(Invoice.objects.filter(due__gt=0).exists())
+        self.assertEqual(D(self.api('till')['expected']),500)
+        self.assertEqual(Variant.objects.get(pk=self.v.pk).shop,10)
+        report=self.api('finance/report',{})
+        self.assertEqual(D(report['profit']),0)
+        self.assertEqual(D(report['balances']['receivable']),0)
+
+    def test_cheaper_and_repeat_reversal(self):
+        body=self.sale()
+        body['lines']=[dict(self.line,discount='130')]
+        key=str(uuid4())
+        first=self.api('finance/return',body,token=key)
+        self.assertEqual(first,self.api('finance/return',body,token=key))
+        self.assertEqual(D(first['refund']),20)
+        self.assertEqual(Receipt.objects.count(),2)
+        self.assertEqual(D(self.api('till')['expected']),620)
+
+    def test_insufficient_cash_rolls_back(self):
+        d=self.sale()
+        self.api('finance/drawing',dict(till_id=self.t,amount='640',reason='owner'))
+        before=Posting.objects.count()
+        self.api('finance/return',d,409)
+        self.assertEqual(Posting.objects.count(),before)
+        self.assertEqual(Variant.objects.get(pk=self.v.pk).shop,9)
+        self.assertEqual(Invoice.objects.get().line_set.get().returned,0)
+
+    def test_policy_and_closed_till(self):
+        d=self.sale()
+        self.api('finance/policy',dict(minutes=5,hours=1,categories=['rent']))
+        Receipt.objects.update(sold=now()-timedelta(minutes=6))
+        self.api('finance/return',d,403)
+        self.api('finance/return',dict(d,override=True))
+        self.api('till/close',dict(till_id=self.t,counted='500',reason=''))
+        self.api('finance/expense',dict(till_id=self.t,category='rent',amount='1',reason='rent'),409)
+        self.assertEqual(D(self.api('finance/report',{})['balances']['cash']),0)
+
+    def test_plan_and_date_boundaries(self):
+        self.api('finance/report',dict(start='2027-01-02',end='2027-01-01'),422)
+        for plan in [[],[dict(date=str(localdate()),amount='99')],
+                     [dict(date=str(localdate()-timedelta(days=1)),amount='100')],
+                     [dict(date=str(localdate()),amount='50')]*2]:
+            self.api('finance/credit',dict(self.credit,plan=plan),422)
+        self.assertFalse(Invoice.objects.exists())
+        plan=[dict(date=str(localdate()+timedelta(days=i)),amount='50') for i in [1,2]]
+        bill=self.api('finance/credit',dict(self.credit,plan=plan))['invoice']
+        d=dict(till_id=self.t,amount='75',invoice_id=bill['id'])
+        self.api('finance/collect',d)
+        due=self.api('finance/debts',self.person)['items'][0]
+        self.assertEqual(len(due['plan']),1)
+        self.assertEqual(D(due['plan'][0]['amount']),25)
+        self.api('finance/collect',d,409)
+        self.api('finance/collect',dict(d,amount='25'))
+        self.assertEqual(self.api('finance/debts',{})['items'],[])
+
+    def test_permissions_matrix(self):
+        for action in ('policy','customer','staff','expense','drawing','collect','debts','credit',
+                       'report','return','lookup','damaged'):
+            for user in [self.customer,self.employee]:
+                self.api('finance/'+action,{},403,user=user)
+        self.assertFalse(Invoice.objects.exists())
+
     def test_profit_and_drawings(self):
         self.sale()
         d=dict(till_id=self.t,amount='10',reason='rent',category='إيجار')
