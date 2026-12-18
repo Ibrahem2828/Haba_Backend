@@ -94,7 +94,8 @@ def endpoint(route,grant=None,body=None,public=False,tracked=True):
                     return Response(result)
             except IntegrityError:
                 raise ConflictError('CONSTRAINT_CONFLICT')
-        routes.append(path('v1/'+route,view,name=fn.__name__))
+        prefix='api/v1/' if route.startswith('me/notifications') else 'v1/'
+        routes.append(path(prefix+route,view,name=fn.__name__))
         return view
     return wrap
 

@@ -5,12 +5,13 @@ from django.conf import settings
 from django.db.models import Sum
 from django.http import Http404
 from .api import *
-from .inventory import move,consume,locations
+from .inventory import move,locations
+from .costing import cost_out,adjust
 from .reservations import state
 from .accounts import notify,managers
 from .models import User,Variant,Line,Invoice,Reversal,Hold,Expense,Payment,Conflict
 
-row=form('SaleItem',variantId=num(),quantity=num(),location=choice(*locations),discount=money(default=Decimal('0')),baseVersion=num(required=False))
+row=form('SaleItem',lotId=num(required=False),variantId=num(),quantity=num(),location=choice(*locations),discount=money(default=Decimal('0')),baseVersion=num(required=False))
 instalment=form('Instalment',date=s.DateField(),amount=money())
 sale_input=form('Sale',lines=row(many=True,max_length=100,allow_empty=False),reservationId=num(required=False),
     settlement=choice('cash','credit'),debtor=text(120,required=False),paid=money(required=False),plan=instalment(many=True,required=False,max_length=120))
@@ -22,10 +23,11 @@ def invoice(i):
         actions=[dict(type='exchange' if r.replacement_id else 'return',created=r.created) for r in l.reversal_set.all()])
         for l in i.line_set.all()])
 
-def sell_line(i,u,v,loc,n,discount):
+def sell_line(i,u,v,loc,n,discount,lot_id=None):
+    parts,mode=cost_out(v,loc,n,lot_id)
     move(v,loc,-n,u,f'sale:{i.pk}')
-    for lot,count in consume(v,n):
-        line=Line.objects.create(invoice=i,variant=v,quantity=count,lot=lot,location=loc,discount=discount,
+    for lot,count,book in parts:
+        line=Line.objects.create(invoice=i,variant=v,quantity=count,lot=lot,book_cost=book,cost_method=mode,location=loc,discount=discount,
             price=v.price,label=f'{v.product.name} / {v.color} / {v.size}')
     return line
 
@@ -47,7 +49,7 @@ def issue(u,d,offline=False):
         if discount:
             check(u,'discount')
             require(discount<=v.price and discount*100<=settings.DISCOUNT_MAX*v.price,'DISCOUNT_LIMIT')
-        sell_line(i,u,v,item['location'],item['quantity'],discount)
+        sell_line(i,u,v,item['location'],item['quantity'],discount,item.get('lotId'))
         i.total+=(v.price-discount)*item['quantity']
     require(i.total<10**16,'TOTAL_OVERFLOW')
     balance=i.total-(h.amount if h else 0)
@@ -110,6 +112,7 @@ def reverse(u,d):
     line.save()
     if d['sellable']:
         move(line.variant,line.location,1,u,f'return:{line.pk}')
+        adjust(line.variant,line.book_cost if line.book_cost is not None else line.lot.cost)
         lot=line.lot
         lot.remaining+=1
         lot.save()
@@ -142,12 +145,13 @@ def report(u,q):
             events=events.filter(**{'line__'+field:value})
     for l in lines.select_related('lot'):
         sales+=(l.price-l.discount)*l.quantity
-        cost+=l.lot.cost*l.quantity
+        cost+=(l.book_cost if l.book_cost is not None else l.lot.cost)*l.quantity
     for r in events.select_related('line__lot','replacement__lot'):
-        if r.sellable:cost-=r.line.lot.cost
-        if r.replacement_id:cost+=r.replacement.lot.cost
+        if r.sellable:cost-=(r.line.book_cost if r.line.book_cost is not None else r.line.lot.cost)
+        if r.replacement_id:cost+=(r.replacement.book_cost if r.replacement.book_cost is not None else r.replacement.lot.cost)
         else:refund+=r.line.price-r.line.discount
     expenses=Expense.objects.filter(**dates).aggregate(x=Sum('amount'))['x'] or 0
+    cost=round(cost,2)
     gross=sales-refund-cost
     return dict(sales=sales,refunds=refund,netSales=sales-refund,cost=cost,gross=gross,expenses=None if scoped else expenses,
         estimatedNet=None if scoped else gross-expenses,currency=settings.CURRENCY)

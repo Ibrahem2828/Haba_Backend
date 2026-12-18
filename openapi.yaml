@@ -3,6 +3,267 @@ info:
   title: Habat Rumman Mobile API
   version: 1.0.0
 paths:
+  /api/v1/me/notifications:
+    get:
+      operationId: notifications
+      tags:
+      - api
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: integer
+                        event:
+                          type: string
+                        target:
+                          type: integer
+                        seen:
+                          type: boolean
+                        created:
+                          type: string
+                          format: date-time
+                      required:
+                      - id
+                      - event
+                      - target
+                      - seen
+                      - created
+                  nextCursor:
+                    type: integer
+                    nullable: true
+                required:
+                - items
+                - nextCursor
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: string
+                  requestId:
+                    type: string
+                  fieldErrors: {}
+                required:
+                - code
+                - requestId
+                - fieldErrors
+          description: Request rejected
+        '403':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: string
+                  requestId:
+                    type: string
+                  fieldErrors: {}
+                required:
+                - code
+                - requestId
+                - fieldErrors
+          description: Request rejected
+        '404':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: string
+                  requestId:
+                    type: string
+                  fieldErrors: {}
+                required:
+                - code
+                - requestId
+                - fieldErrors
+          description: Request rejected
+        '409':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: string
+                  requestId:
+                    type: string
+                  fieldErrors: {}
+                required:
+                - code
+                - requestId
+                - fieldErrors
+          description: Request rejected
+        '422':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: string
+                  requestId:
+                    type: string
+                  fieldErrors: {}
+                required:
+                - code
+                - requestId
+                - fieldErrors
+          description: Request rejected
+        '429':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: string
+                  requestId:
+                    type: string
+                  fieldErrors: {}
+                required:
+                - code
+                - requestId
+                - fieldErrors
+          description: Request rejected
+  /api/v1/me/notifications/{id}/read:
+    post:
+      operationId: read_notice
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - api
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: string
+                  requestId:
+                    type: string
+                  fieldErrors: {}
+                required:
+                - code
+                - requestId
+                - fieldErrors
+          description: Request rejected
+        '403':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: string
+                  requestId:
+                    type: string
+                  fieldErrors: {}
+                required:
+                - code
+                - requestId
+                - fieldErrors
+          description: Request rejected
+        '404':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: string
+                  requestId:
+                    type: string
+                  fieldErrors: {}
+                required:
+                - code
+                - requestId
+                - fieldErrors
+          description: Request rejected
+        '409':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: string
+                  requestId:
+                    type: string
+                  fieldErrors: {}
+                required:
+                - code
+                - requestId
+                - fieldErrors
+          description: Request rejected
+        '422':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: string
+                  requestId:
+                    type: string
+                  fieldErrors: {}
+                required:
+                - code
+                - requestId
+                - fieldErrors
+          description: Request rejected
+        '429':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: string
+                  requestId:
+                    type: string
+                  fieldErrors: {}
+                required:
+                - code
+                - requestId
+                - fieldErrors
+          description: Request rejected
   /v1/catalog:
     get:
       operationId: catalog
@@ -239,267 +500,6 @@ paths:
                 required:
                 - items
                 - nextCursor
-          description: ''
-        '401':
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  code:
-                    type: string
-                  requestId:
-                    type: string
-                  fieldErrors: {}
-                required:
-                - code
-                - requestId
-                - fieldErrors
-          description: Request rejected
-        '403':
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  code:
-                    type: string
-                  requestId:
-                    type: string
-                  fieldErrors: {}
-                required:
-                - code
-                - requestId
-                - fieldErrors
-          description: Request rejected
-        '404':
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  code:
-                    type: string
-                  requestId:
-                    type: string
-                  fieldErrors: {}
-                required:
-                - code
-                - requestId
-                - fieldErrors
-          description: Request rejected
-        '409':
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  code:
-                    type: string
-                  requestId:
-                    type: string
-                  fieldErrors: {}
-                required:
-                - code
-                - requestId
-                - fieldErrors
-          description: Request rejected
-        '422':
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  code:
-                    type: string
-                  requestId:
-                    type: string
-                  fieldErrors: {}
-                required:
-                - code
-                - requestId
-                - fieldErrors
-          description: Request rejected
-        '429':
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  code:
-                    type: string
-                  requestId:
-                    type: string
-                  fieldErrors: {}
-                required:
-                - code
-                - requestId
-                - fieldErrors
-          description: Request rejected
-  /v1/me/notifications:
-    get:
-      operationId: notifications
-      tags:
-      - v1
-      security:
-      - bearerAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  items:
-                    type: array
-                    items:
-                      type: object
-                      properties:
-                        id:
-                          type: integer
-                        event:
-                          type: string
-                        target:
-                          type: integer
-                        seen:
-                          type: boolean
-                        created:
-                          type: string
-                          format: date-time
-                      required:
-                      - id
-                      - event
-                      - target
-                      - seen
-                      - created
-                  nextCursor:
-                    type: integer
-                    nullable: true
-                required:
-                - items
-                - nextCursor
-          description: ''
-        '401':
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  code:
-                    type: string
-                  requestId:
-                    type: string
-                  fieldErrors: {}
-                required:
-                - code
-                - requestId
-                - fieldErrors
-          description: Request rejected
-        '403':
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  code:
-                    type: string
-                  requestId:
-                    type: string
-                  fieldErrors: {}
-                required:
-                - code
-                - requestId
-                - fieldErrors
-          description: Request rejected
-        '404':
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  code:
-                    type: string
-                  requestId:
-                    type: string
-                  fieldErrors: {}
-                required:
-                - code
-                - requestId
-                - fieldErrors
-          description: Request rejected
-        '409':
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  code:
-                    type: string
-                  requestId:
-                    type: string
-                  fieldErrors: {}
-                required:
-                - code
-                - requestId
-                - fieldErrors
-          description: Request rejected
-        '422':
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  code:
-                    type: string
-                  requestId:
-                    type: string
-                  fieldErrors: {}
-                required:
-                - code
-                - requestId
-                - fieldErrors
-          description: Request rejected
-        '429':
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  code:
-                    type: string
-                  requestId:
-                    type: string
-                  fieldErrors: {}
-                required:
-                - code
-                - requestId
-                - fieldErrors
-          description: Request rejected
-  /v1/me/notifications/{id}/read:
-    post:
-      operationId: read_notice
-      parameters:
-      - in: header
-        name: Idempotency-Key
-        schema:
-          type: string
-        required: true
-      - in: path
-        name: id
-        schema:
-          type: integer
-        required: true
-      tags:
-      - v1
-      security:
-      - bearerAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                type: object
-                additionalProperties: {}
           description: ''
         '401':
           content:
@@ -5957,6 +5957,10 @@ components:
     SaleItem:
       type: object
       properties:
+        lotId:
+          type: integer
+          maximum: 2147483647
+          minimum: 1
         variantId:
           type: integer
           maximum: 2147483647

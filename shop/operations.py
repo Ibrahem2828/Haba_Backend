@@ -23,7 +23,7 @@ def products(u,q):
     return listing(Product.objects.all(),q,lambda p:dict(productId=p.pk,name=p.name,categoryId=p.category_id,
         images=p.images,description=p.description,published=p.published,archived=p.archived))
 
-@endpoint('staff/lots','finance')
+@endpoint('staff/lots','cost')
 def lots(u,q):
     return listing(Lot.objects.all(),q,lambda l:dict(lotId=l.pk,purchaseId=l.purchase_id,variantId=l.variant_id,
         cost=l.cost,remaining=l.remaining))

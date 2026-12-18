@@ -194,7 +194,7 @@ class Flows(Fixture,TestCase):
     def test_transfer(self):
         self.call('staff/transfer',dict(self.item,reason='shelf'))
         self.call('staff/count',dict(variantId=self.v.pk,location='warehouse',actual=0,reason='lost'))
-        self.assertEqual(Lot.objects.get().remaining,0)
+        self.assertEqual(sum(l.remaining for l in Lot.objects.all()),0)
         self.assertFalse(Invoice.objects.exists())
 
 @skipUnless(connection.vendor=='postgresql','PostgreSQL required')

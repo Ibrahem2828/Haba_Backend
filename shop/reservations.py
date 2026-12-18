@@ -3,7 +3,7 @@ from django.utils.timezone import now
 from django.conf import settings
 from .api import *
 from .accounts import notify,managers
-from .inventory import allocate
+from .inventory import allocate,threshold
 from .models import Hold,Variant,Request
 
 def state(h):
@@ -16,6 +16,7 @@ def expire():
         for h in Hold.objects.filter(status='active',expires__lte=now()):
             h.status='expired'
             h.save()
+            threshold(h.variant,h.location)
             notify(h.customer,'expired',h.pk)
             if h.amount:managers('deposit_review',h.pk)
 
@@ -37,6 +38,7 @@ def reserve(u,d):
     else:require(settings.DEPOSIT_POLICY=='manual','DEPOSIT_POLICY_REQUIRED')
     h=Hold.objects.create(customer=u,variant=v,mode=d['mode'],status='active' if free else 'pending',
         location=loc if free else '',expires=now()+timedelta(hours=2) if free else None)
+    if free:threshold(v,loc)
     managers('reservation',h.pk)
     notify(u,h.status,h.pk)
     return brief(h)
@@ -71,6 +73,7 @@ def confirm(u,d,pk):
     h.reference=d['reference']
     h.status='active'
     h.save()
+    threshold(h.variant,h.location)
     notify(h.customer,'active',pk)
     return brief(h)
 
@@ -80,6 +83,7 @@ def cancel(u,d,pk):
     require(state(h) in ('pending','active') and not h.amount,'MANUAL_REVIEW')
     h.status='cancelled'
     h.save()
+    if h.location:threshold(h.variant,h.location)
     notify(h.customer,h.status,pk)
     return dict(**brief(h),reason=d['reason'])
 

@@ -50,6 +50,8 @@ class Product(Record):
     archived=m.BooleanField(default=False)
 
 class Variant(m.Model):
+    pool=m.DecimalField(max_digits=26,decimal_places=6,null=True)
+
     active=m.BooleanField(default=True)
     attributes=m.JSONField(default=dict)
     locations=m.ManyToManyField('Location')
@@ -68,7 +70,19 @@ class Variant(m.Model):
     shelves=m.JSONField(default=dict)
     version=m.PositiveIntegerField(default=0)
 
+class Supplier(Record):
+    name=m.CharField(max_length=150,unique=True)
+    contact=m.CharField(max_length=200,blank=True)
+    address=m.CharField(max_length=240,blank=True)
+
+
 class Purchase(Record):
+    vendor=m.ForeignKey(Supplier,null=True,on_delete=m.PROTECT)
+    invoice_at=m.DateTimeField(null=True)
+    status=m.CharField(max_length=15,default='draft')
+    terms=m.JSONField(default=dict)
+    attachment=m.BinaryField(null=True)
+
     supplier=m.CharField(max_length=150)
     number=m.CharField(max_length=80)
     lines=m.JSONField()
@@ -78,12 +92,20 @@ class Purchase(Record):
         unique_together=('supplier','number')
 
 class Lot(Record):
+    site=m.CharField(max_length=10,default='shop')
+    origin=m.PositiveBigIntegerField(null=True)
+    line_id=m.UUIDField(null=True)
+    base=m.DecimalField(max_digits=16,decimal_places=2,null=True)
+
     purchase=ref(Purchase)
     variant=ref(Variant)
     cost=m.DecimalField(max_digits=16,decimal_places=2)
     remaining=m.PositiveIntegerField()
 
 class Movement(Record):
+    source=m.UUIDField(null=True)
+    kind=m.CharField(max_length=24,default='legacy')
+
     variant=ref(Variant)
     actor=ref(User)
     location=m.CharField(max_length=10)
@@ -125,6 +147,9 @@ class Invoice(Record):
     settlement=m.CharField(max_length=20)
 
 class Line(m.Model):
+    cost_method=m.CharField(max_length=12,default='fifo')
+    book_cost=m.DecimalField(max_digits=22,decimal_places=6,null=True)
+
     invoice=ref(Invoice)
     variant=ref(Variant)
     lot=ref(Lot)
@@ -219,3 +244,58 @@ class Photo(Record):
     preview=m.BinaryField()
     cutout=m.BooleanField(default=False)
     removed=m.BooleanField(default=False)
+
+class StockTransfer(Record):
+    actor=ref(User)
+    source=ref(Location)
+    destination=m.ForeignKey(Location,on_delete=m.PROTECT,related_name='+')
+    lines=m.JSONField()
+
+
+class StockCount(Record):
+    scope=m.CharField(max_length=10,default='partial')
+    actor=ref(User)
+    location=ref(Location)
+    snapshot=m.JSONField()
+    lines=m.JSONField(default=list)
+    status=m.CharField(max_length=16,default='draft')
+    version=m.PositiveIntegerField(default=1)
+    decision=m.JSONField(default=dict)
+
+
+class Quota(Record):
+    actor=ref(User)
+    device=ref(Device)
+    variant=ref(Variant)
+    location=ref(Location)
+    qty=m.PositiveIntegerField()
+    used=m.PositiveIntegerField(default=0)
+    active=m.BooleanField(default=True)
+    price_version=m.PositiveIntegerField()
+    price=m.DecimalField(max_digits=16,decimal_places=2)
+    ack=m.UUIDField(null=True,unique=True)
+    resolution=m.JSONField(default=dict)
+
+
+class Minimum(m.Model):
+    variant=ref(Variant)
+    location=ref(Location)
+    qty=m.PositiveIntegerField()
+    low=m.BooleanField(default=False)
+
+    class Meta:
+        unique_together=('variant','location')
+
+
+class SupplierEntry(Record):
+    actor=ref(User)
+    purchase=ref(Purchase)
+    kind=m.CharField(max_length=20)
+    amount=m.DecimalField(max_digits=20,decimal_places=2)
+    details=m.JSONField(default=dict)
+
+
+class CostDecision(Record):
+    actor=ref(User)
+    method=m.CharField(max_length=12)
+    reason=m.CharField(max_length=240)
