@@ -1,5 +1,6 @@
 """Run against Django's disposable test database only. No external API or real accounts."""
 import os
+from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal as D
 from unittest import skipUnless
 from uuid import uuid4
@@ -13,23 +14,41 @@ from .test_finance import Setup
 
 
 @skipUnless(os.getenv('HABA_PLAYWRIGHT') == '1', 'Requires isolated Playwright test job')
-@override_settings(SECURE_SSL_REDIRECT=False, PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
+@override_settings(STATIC_URL='/static/', SECURE_SSL_REDIRECT=False, PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class FinanceHTTP(Setup, LiveServerTestCase):
     host = '127.0.0.1'
 
     def setUp(self):
         super().setUp()
-        from playwright.sync_api import sync_playwright
-        driver = sync_playwright().start()
-        self.addCleanup(driver.stop)
-        self.http = driver.request.new_context(base_url=self.live_server_url, timeout=10000)
-        self.addCleanup(self.http.dispose)
+        # Keep Playwright's event loop off the synchronous Django ORM thread.
+        self.worker = ThreadPoolExecutor(max_workers=1)
+        self.addCleanup(self.worker.shutdown)
+        self.worker.submit(self.start_http).result()
+        self.addCleanup(lambda: self.worker.submit(self.stop_http).result())
         self.manager_token = issue(self.owner, self.devices[0])['access_token']
         self.staff_token = issue(self.employee, self.devices[1])['access_token']
         phone_device = Device.objects.create(id=uuid4(), owner=self.customer, app='customer')
         self.customer_token = issue(self.customer, phone_device)['access_token']
 
+    def start_http(self):
+        from playwright.sync_api import sync_playwright
+        self.driver = sync_playwright().start()
+        try:
+            self.http = self.driver.request.new_context(base_url=self.live_server_url, timeout=10000)
+        except Exception:
+            self.driver.stop()
+            raise
+
+    def stop_http(self):
+        try:
+            self.http.dispose()
+        finally:
+            self.driver.stop()
+
     def send(self, action, data, status=200, token=None, key=None):
+        return self.worker.submit(self.request_json, action, data, status, token, key).result()
+
+    def request_json(self, action, data, status, token, key):
         headers = {'Idempotency-Key': key or str(uuid4())}
         if token:
             headers['Authorization'] = 'Bearer ' + token
