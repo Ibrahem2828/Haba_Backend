@@ -161,6 +161,7 @@ class Line(m.Model):
     discount=m.DecimalField(max_digits=16,decimal_places=2)
 
 class Reversal(Record):
+    units=m.PositiveIntegerField(default=1)
     actor=ref(User)
     line=ref(Line)
     reason=m.TextField()

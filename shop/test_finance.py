@@ -56,6 +56,8 @@ class Finance(Setup,TestCase):
         self.api('finance/return',d,409)
         self.assertEqual(Variant.objects.get(pk=self.v.pk).shop,9)
         self.assertEqual(Posting.objects.get(debit='damage').amount,100)
+        self.assertEqual(self.api('finance/damaged',{})['items'][0]['qty'],1)
+        self.api('finance/damaged',{},403,user=self.employee)
 
     def test_exchange(self):
         d=self.sale()

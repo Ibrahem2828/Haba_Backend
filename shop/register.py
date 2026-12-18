@@ -64,12 +64,17 @@ def drawer(u,route,d):
     if route=='/till/open':
         ensure(not Till.objects.filter(singleton=True).exists(),'TILL_OPEN',409)
         t=Till.objects.create(opened_by=u,opening=money(cents(d['opening'])))
+        pair(u,f'open:{t.pk}','cash','clearing',t.opening)
     else:
         t=active()
         ensure(d['till_id']==uid(t.pk),'TILL_CHANGED',409)
         if route=='/till/close':
             t.counted=D(money(cents(d['counted'])))
             t.reason=label(d['reason'],240) if t.counted!=till_total(t) else d['reason'][:240]
+            variance=t.counted-till_total(t)
+            dr,cr=('cash','clearing') if variance>0 else ('clearing','cash')
+            pair(u,f'variance:{t.pk}',dr,cr,abs(variance),t.reason)
+            pair(u,f'close:{t.pk}','clearing','cash',t.counted)
             t.closed=now()
             t.closed_by=u
             t.singleton=None

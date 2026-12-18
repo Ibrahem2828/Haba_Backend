@@ -1,8 +1,7 @@
 """HR-SRS-C05. Online only. All writes share the POS transaction lock."""
 from datetime import date, timedelta
 from decimal import Decimal as D
-import re
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from django.db import transaction, IntegrityError
 from django.db.models import Sum
@@ -12,7 +11,7 @@ from drf_spectacular.utils import extend_schema
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
-from .api import clean, lock, allowed
+from .api import clean, lock
 from .catalog import uid, find, label, authorize
 from .costing import cents, money, quantity, pool, adjust
 from .identity import ensure, Reject, phone
@@ -182,7 +181,7 @@ def reverse(u,d,key):
     pair(u,'restore:'+key,'inventory' if d['sellable'] else 'damage','cogs',cost,reason)
     x.returned+=n
     x.save(update_fields=['returned'])
-    record=Reversal.objects.create(actor=u,line=x,reason=reason,sellable=d['sellable'],
+    record=Reversal.objects.create(actor=u,line=x,units=n,reason=reason,sellable=d['sellable'],
                                    replacement=replacement.line_set.first() if replacement else None)
     return dict(id=uid(record.pk),qty=n,refund=str(refund),reduced=str(reduction),
                 received=str(total-offset) if exchange else '0',
@@ -209,6 +208,7 @@ def report(d):
 
 def execute(u,action,d,key):
     if action=='policy':
+        ensure(type(d['minutes']) is int and type(d['hours']) is int and isinstance(d['categories'],list))
         ensure(1<=d['minutes']<=43200 and 1<=d['hours']<=720 and 1<=len(d['categories'])<=50)
         return configure(u,'policy',dict(minutes=int(d['minutes']),hours=int(d['hours']),
                                          categories=list(dict.fromkeys(label(x,60) for x in d['categories']))))
@@ -224,6 +224,8 @@ def execute(u,action,d,key):
     if action=='collect':
         return collect(u,d)
     if action=='return':
+        if d.get('lines'):
+            authorize(u,'sale')
         return reverse(u,d,key)
     if action in ('expense','drawing'):
         t=till(d)
@@ -246,6 +248,10 @@ def execute(u,action,d,key):
         return dict(number=r.number,sold=r.sold,lines=[
             dict(id=uid(x.pk),name=x.label,remaining=x.quantity-x.returned,price=str(x.price-x.discount))
             for x in r.invoice.line_set.all() if x.quantity>x.returned])
+    if action=='damaged':
+        rows=Reversal.objects.filter(sellable=False).select_related('line__invoice__receipt').order_by('-pk')
+        return dict(items=[dict(id=uid(x.pk),number=x.line.invoice.receipt.number,name=x.line.label,
+                                reason=x.reason,qty=x.units,created=x.created) for x in rows[:100] if hasattr(x.line.invoice,'receipt')])
     if action=='debts':
         rows=Invoice.objects.filter(due__gt=0,receipt__isnull=False,customer__isnull=False).order_by('pk')
         if d.get('phone'):
@@ -262,10 +268,10 @@ def active_or_none():
     return Till.objects.filter(singleton=True).first()
 
 
-permissions={'settings':'staff','policy':'manager','customer':'manager','staff':'manager',
+permissions={'damaged':'manager','settings':'staff','policy':'manager','customer':'manager','staff':'manager',
              'credit':'credit','collect':'credit','debts':'credit','lookup':'returns','return':'returns',
              'expense':'finance','drawing':'manager','report':'finance'}
-reads={'settings','report','lookup','debts'}
+reads={'damaged','settings','report','lookup','debts'}
 
 
 @extend_schema(exclude=True)
@@ -279,6 +285,8 @@ def finance(request,action):
             if request.auth:
                 ensure(Session.objects.filter(pk=request.auth.pk,user__is_active=True,expires__gt=now()).exists(),'AUTH',401)
             authorize(u,permissions[action])
+            if action=='credit':
+                authorize(u,'sale')
             d=request.data
             ensure(isinstance(d,dict))
             if action in reads:

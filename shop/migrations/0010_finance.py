@@ -13,6 +13,7 @@ def fields():
 class Migration(migrations.Migration):
     dependencies=[('shop','0009_quota_lease_discountrule_receipt_syncreview_till_and_more')]
     operations=[
+        migrations.AddField(model_name='reversal',name='units',field=m.PositiveIntegerField(default=1)),
         migrations.CreateModel(name='Posting',fields=fields()+[
             ('source',m.CharField(max_length=100,unique=True)),
             ('debit',m.CharField(max_length=32)),
