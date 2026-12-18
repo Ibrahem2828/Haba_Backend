@@ -93,7 +93,7 @@ class Catalog(TestCase):
         self.assertEqual(response.status_code,201,response.content)
         photo=Photo.objects.get()
         self.assertTrue(photo.cutout)
-        self.assertEqual(photo.original,out.getvalue())
+        self.assertEqual(bytes(photo.original),out.getvalue())
         self.assertEqual(Image.open(BytesIO(photo.preview)).getpixel((0,0))[3],0)
         self.assertEqual(APIClient().get(response.json()['media']['url'],secure=True).status_code,404)
         self.assertEqual(self.c.delete(url+'/'+str(photo.pk),secure=True).status_code,200)
