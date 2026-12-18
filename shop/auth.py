@@ -16,7 +16,7 @@ class Bearer(BaseAuthentication):
         if len(parts)!=2 or parts[0]!='Bearer':
             raise AuthenticationFailed()
         session=Session.objects.select_related('user').filter(digest=sha256(parts[1].encode()).hexdigest(),
-            expires__gt=now(),user__is_active=True).first()
+            credential__device__revoked=None, expires__gt=now(),user__is_active=True).first()
         if not session:
             raise AuthenticationFailed()
         return session.user,session

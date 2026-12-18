@@ -7,3 +7,5 @@
 !requirements.txt
 **/__pycache__/
 **/*.pyc
+
+!cycle01.json

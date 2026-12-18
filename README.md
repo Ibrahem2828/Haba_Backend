@@ -7,7 +7,7 @@ $env:APP_ENV='local'
 python manage.py migrate
 python manage.py test shop -v 2
 python manage.py spectacular --file openapi.yaml --validate --fail-on-warn
-python manage.py createsuperuser
+python manage.py provision_account manager
 python manage.py runserver 127.0.0.1:8000
 ```
 يتطلب Python 3.13 واعتماديات requirements.txt. على جهاز جديد استخدم بيئة افتراضية، ثم python -m pip install -r requirements.txt. حساب المدير ينشأ بأمر تفاعلي فقط. لا تعرّض خادم التطوير للإنترنت.
@@ -28,7 +28,7 @@ docker compose config --quiet
 docker compose up -d --build
 docker compose ps -a
 docker compose exec api python manage.py check --deploy
-docker compose exec api python manage.py createsuperuser
+docker compose exec api python manage.py provision_account manager
 curl -fsS -H 'X-Forwarded-Proto: https' http://127.0.0.1:8000/v1/ready
 ```
 4. مرّر الطلبات عبر وكيل HTTPS إلى 127.0.0.1:8000 فقط. استبدل X-Forwarded-Proto وX-Forwarded-For بقيم من الوكيل ولا تثق بقيم العميل. طبّق تحديد محاولات الدخول في الوكيل لأن عدادات Django محلية لكل عامل. لا تضبط HSTS_SUBDOMAINS أو HSTS_PRELOAD إلى yes قبل مراجعة جميع النطاقات. راقب انتهاء الشهادة وفشل readiness وخدمة expiry وحجم القرص. لا تسجل رؤوس التفويض أو الأجسام.
@@ -50,8 +50,8 @@ docker compose exec -T db pg_dump -U postgres -Fc habat > "habat-$(date +%Y%m%d-
 - D-08 راجع الأداء والإشعارات والاستعادة والتجربة الفعلية على الهاتف. الإشعارات داخلية والصور بروابط HTTPS خارجية. لا توجد خدمة Push أو رفع ملفات في هذا الإصدار.
 
 ## أدلة التنفيذ
-- shop/accounts.py وauth.py للحسابات وتفويض العاملين. التسجيل العام للزبون فقط. انقل الحساب إلى موظف عبر المدير مع تحديد الصلاحيات ثم أعد تسجيل الدخول.
+- shop/accounts.py وauth.py للحسابات وتفويض العاملين. التسجيل العام للزبون فقط. ينشئ المدير حساب الموظف من تطبيق المحل. راجع CYCLE01.md للتغييرات.
 - shop/inventory.py وoperations.py للمنتجات والشراء والجرد والتسعير والتصدير والتدقيق. AT-01 و02 و03 و12 و13.
 - shop/reservations.py للحجز والطلب والتأكيد. AT-04 إلى AT-07. تنتهي الأهلية حسب ساعة الخادم ولو تأخرت مهمة الإشعار.
 - shop/sales.py للفواتير والدين والمرتجعات والمزامنة. AT-07 إلى AT-11 و13. تقارير التصنيف تحسب التبديل على المنتج الأصلي، ولا توزع المصروفات العامة.
-- shop/tests.py للاختبارات وopenapi.yaml للعقد. لا تعني تغطية المسار اجتياز قبول العميل أو اكتمال جميع الحالات الفرعية.
+- shop/tests.py للاختبارات وcycle01.json لعقد الهوية وopenapi.yaml لباقي المسارات. لا تعني تغطية المسار اجتياز قبول العميل أو اكتمال جميع الحالات الفرعية.

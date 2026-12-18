@@ -6,4 +6,4 @@ from shop.models import Session
 class Command(BaseCommand):
     def handle(self,*args,**kwargs):
         expire()
-        Session.objects.filter(expires__lte=now()).delete()
+        Session.objects.filter(credential__deadline__lte=now()).delete()

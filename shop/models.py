@@ -143,3 +143,41 @@ class Conflict(Record):
     resolution=m.TextField(blank=True)
     class Meta:
         unique_together=('actor','operation')
+import uuid
+
+class Identity(m.Model):
+    id=m.UUIDField(primary_key=True,default=uuid.uuid4,editable=False)
+    user=m.OneToOneField(User,on_delete=m.PROTECT)
+    phone=m.CharField(max_length=16,unique=True)
+    version=m.PositiveIntegerField(default=1)
+    verified=m.BooleanField(default=False)
+
+class Device(m.Model):
+    id=m.UUIDField(primary_key=True)
+    owner=ref(Identity)
+    app=m.CharField(max_length=10)
+    revoked=m.DateTimeField(null=True)
+    seen=m.DateTimeField(auto_now=True)
+
+class Credential(m.Model):
+    device=ref(Device)
+    access=m.OneToOneField(Session,on_delete=m.CASCADE)
+    refresh=m.CharField(max_length=64,unique=True)
+    deadline=m.DateTimeField()
+
+class Challenge(Record):
+    id=m.UUIDField(primary_key=True,default=uuid.uuid4)
+    phone=m.CharField(max_length=16)
+    purpose=m.CharField(max_length=10)
+    digest=m.CharField(max_length=64)
+    attempts=m.PositiveIntegerField(default=0)
+    consumed=m.BooleanField(default=False)
+
+class Event(Record):
+    id=m.UUIDField(primary_key=True,default=uuid.uuid4)
+    actor=m.ForeignKey(Identity,on_delete=m.PROTECT,null=True)
+    action=m.CharField(max_length=60)
+    entity=m.CharField(max_length=30)
+    target=m.UUIDField()
+    request_id=m.UUIDField(default=uuid.uuid4)
+    reason=m.CharField(max_length=240,blank=True)

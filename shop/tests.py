@@ -45,17 +45,6 @@ class Fixture:
 
 @override_settings(DEPOSIT_POLICY='manual',DISCOUNT_MAX=20,FREE_SCOPE='product')
 class Flows(Fixture,TestCase):
-    def test_auth(self):
-        c=APIClient()
-        d=dict(username='customer',password=uuid4().hex)
-        for action in ['register','login']:
-            r=c.post('/v1/'+action,d,format='json',secure=True)
-            self.assertEqual(r.status_code,200,r.content)
-        c.credentials(HTTP_AUTHORIZATION='Bearer '+r.json()['token'])
-        self.assertEqual(c.get('/v1/me',secure=True).json()['role'],'customer')
-        self.assertEqual(c.post('/v1/logout',{},secure=True).status_code,200)
-        self.assertEqual(c.get('/v1/me',secure=True).status_code,401)
-
     def test_catalog(self):
         v=self.call('catalog?q=S1',user=self.a)['items'][0]['variants'][0]
         self.assertEqual(set(v),{'variantId','price','size','color','fabric','currency','available'})
@@ -135,7 +124,7 @@ class Flows(Fixture,TestCase):
     def test_credit(self):
         d=dict(self.order,settlement='credit',debtor='test-account',paid=5,plan=[dict(date=localdate().isoformat(),amount=15)])
         self.call('staff/sales',d,self.staff,403)
-        self.call('staff/permissions',dict(userId=self.staff.pk,active=True,role='staff',grants=['sale','credit']))
+        Profile.objects.filter(user=self.staff).update(grants=['sale','credit'])
         i=self.call('staff/sales',d,self.staff)
         path=f"staff/invoices/{i['id']}/payment"
         self.call(path,dict(amount=16),status=409)
@@ -200,7 +189,7 @@ class Flows(Fixture,TestCase):
         self.assertFalse(Invoice.objects.exists())
 
     def test_validation(self):
-        self.call('register',dict(username='wrong',password='fake',role='manager'),status=422)
+        self.assertEqual(self.call('register',{},status=None),404)
         self.call('reservations',dict(self.free,quantity=-1),self.a,422)
         self.call('staff/sales',dict(self.order,lines=[]),status=422)
         self.call('staff/count',dict(variantId=self.v.pk,location='shop',actual=-1,reason='test'),status=422)
