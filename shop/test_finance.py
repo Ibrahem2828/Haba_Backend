@@ -109,6 +109,36 @@ class Finance(Setup,TestCase):
                 self.api('finance/'+action,{},403,user=user)
         self.assertFalse(Invoice.objects.exists())
 
+    def test_stale_till_cannot_change_sales_debt_or_stock(self):
+        sale=self.sale()
+        bill=self.api('finance/credit',self.credit)['invoice']
+        self.api('till/close',dict(till_id=self.t,counted='680',reason=''))
+        new=self.api('till/open',dict(opening='500'))
+        before=Posting.objects.count()
+        self.api('finance/collect',dict(invoice_id=bill['id'],amount='10',till_id=self.t),409)
+        self.api('finance/return',dict(sale,lines=[self.line]),409)
+        self.api('finance/expense',dict(till_id=self.t,category='إيجار',amount='5',reason='rent'),409)
+        self.api('finance/drawing',dict(till_id=self.t,amount='5',reason='owner'),409)
+        self.assertEqual(Posting.objects.count(),before)
+        self.assertEqual(Receipt.objects.count(),2)
+        self.assertEqual(Variant.objects.get(pk=self.v.pk).shop,8)
+        self.assertEqual(Invoice.objects.get(customer=self.customer.user).due,100)
+        self.assertEqual(D(self.api('till')['expected']),500)
+        self.assertNotEqual(new['id'],self.t)
+
+    def test_replay_expense_drawing_and_till_balance(self):
+        for action in ('expense','drawing'):
+            token=str(uuid4())
+            body=dict(till_id=self.t,category='إيجار',amount='10',reason='test')
+            first=self.api('finance/'+action,body,token=token)
+            self.assertEqual(first,self.api('finance/'+action,body,token=token))
+            self.api('finance/'+action,dict(body,amount='20'),409,token=token)
+        report=self.api('finance/report',{})
+        self.assertEqual(D(report['profit']),-10)
+        self.assertEqual(D(report['balances']['drawing']),10)
+        self.assertEqual(D(report['balances']['cash']),480)
+        self.assertEqual(D(self.api('till')['expected']),480)
+
     def test_profit_and_drawings(self):
         self.sale()
         d=dict(till_id=self.t,amount='10',reason='rent',category='إيجار')
@@ -175,11 +205,12 @@ class Finance(Setup,TestCase):
 class ParallelCollection(Setup,TransactionTestCase):
     def test_two_cashiers(self):
         bill=self.api('finance/credit',self.credit)['invoice']
+        Profile.objects.filter(user=self.employee.user).update(grants=['credit'])
         barrier=Barrier(2)
-        def collect(_):
+        def collect(index):
             try:
                 barrier.wait(timeout=10)
-                return self.api('finance/collect',dict(till_id=self.t,invoice_id=bill['id'],amount='80'),0)
+                return self.api('finance/collect',dict(till_id=self.t,invoice_id=bill['id'],amount='80'),0,user=(self.owner,self.employee)[index])
             finally:
                 connections.close_all()
         with ThreadPoolExecutor(max_workers=2) as workers:
