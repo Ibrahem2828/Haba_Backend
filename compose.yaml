@@ -1,0 +1,63 @@
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?required}
+      POSTGRES_USER: postgres
+      APP_PASSWORD: ${POSTGRES_PASSWORD:?required}
+      POSTGRES_PASSWORD: ${DB_ADMIN_PASSWORD:?required}
+    volumes:
+      - ./init-db.sh:/docker-entrypoint-initdb.d/init-db.sh:ro
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+    networks: [private]
+  migrate:
+    build: .
+    env_file: .env
+    environment:
+      DB_ADMIN_PASSWORD: ""
+      APP_ENV: server
+    command: python manage.py migrate --noinput
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [private]
+  api:
+    build: .
+    env_file: .env
+    environment:
+      DB_ADMIN_PASSWORD: ""
+      APP_ENV: server
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    ports: ["127.0.0.1:8000:8000"]
+    networks: [private,default]
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request as u; u.urlopen(u.Request('http://localhost:8000/v1/ready',headers={'X-Forwarded-Proto':'https'}),timeout=4)"]
+      interval: 30s
+      timeout: 6s
+      retries: 3
+  expiry:
+    build: .
+    env_file: .env
+    environment:
+      DB_ADMIN_PASSWORD: ""
+      APP_ENV: server
+    command: ["sh","-ec","while true; do python manage.py expire_holds; sleep 60; done"]
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    networks: [private]
+networks:
+  private:
+    internal: true
+volumes:
+  pgdata:

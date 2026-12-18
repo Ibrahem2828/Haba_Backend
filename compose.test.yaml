@@ -1,0 +1,26 @@
+name: habat-test
+services:
+  pgtest:
+    image: postgres:17
+    tmpfs:
+      - /var/lib/postgresql/data
+    environment:
+      POSTGRES_PASSWORD: local-ephemeral-test
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  tests:
+    build: .
+    environment:
+      SECRET_KEY: isolated-tests-only-never-use-for-live-data-123456789xyz
+      POSTGRES_HOST: pgtest
+      POSTGRES_USER: postgres
+      POSTGRES_DB: postgres
+      POSTGRES_PASSWORD: local-ephemeral-test
+      PGSSLMODE: disable
+    depends_on:
+      pgtest:
+        condition: service_healthy
+    command: python manage.py test shop -v 2 --noinput

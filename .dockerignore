@@ -1,0 +1,9 @@
+**
+!manage.py
+!config/
+!config/**
+!shop/
+!shop/**
+!requirements.txt
+**/__pycache__/
+**/*.pyc
